@@ -74,10 +74,17 @@ test.describe('Edge Cases, Business Rules and Navigation', () => {
     await page.locator('[data-test="lastName"]').fill('Doe');
     await page.locator('[data-test="postalCode"]').fill('12345');
     await page.locator('[data-test="continue"]').click();
+
+    // Wait for the SPA router to actually complete the step-two transition before asserting on
+    // the URL. Under parallel load (e.g. WebKit with concurrent workers), the navigation can take
+    // longer than the default 5s expect timeout, so rely on page.waitForURL's longer navigation
+    // timeout instead of a bare toHaveURL assertion racing the route change.
+    await page.waitForURL(/checkout-step-two\.html/);
     await expect(page).toHaveURL(/checkout-step-two\.html/);
     await page.locator('[data-test="finish"]').click();
 
     // Assert order completes successfully with the confirmation page shown
+    await page.waitForURL(/checkout-complete\.html/);
     await expect(page).toHaveURL(/checkout-complete\.html/);
     await expect(page.locator('[data-test="title"]')).toHaveText('Checkout: Complete!');
   });

@@ -36,6 +36,10 @@ test.describe('AC3 - Order Overview', () => {
     // Click Continue
     await page.locator('[data-test="continue"]').click();
 
+    // Wait for the SPA router to actually start the step-two transition before asserting on the
+    // URL, so the assertion doesn't race a navigation that hasn't begun yet.
+    await page.waitForURL(/\/checkout-step-two\.html$/);
+
     // Verify landed on checkout-step-two.html with header 'Checkout: Overview'
     await expect(page).toHaveURL(/\/checkout-step-two\.html$/);
     await expect(page.locator('[data-test="title"]')).toHaveText('Checkout: Overview');

@@ -13,12 +13,18 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './tests',
+  /* Playwright deletes and recreates outputDir at the start of every run. Keep it in its own
+     subfolder (not the bare 'test-results' root) so committed artifacts living alongside it,
+     e.g. test-results/SCRUM-101-checkout-test-report.md, are never wiped by a test run. */
+  outputDir: './test-results/.artifacts',
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
+  /* Tests exercise a live, third-party external site (saucedemo.com), which occasionally
+     has real network/SPA-transition latency outside our control. One local retry absorbs
+     that without masking genuine regressions (a real bug still fails twice). */
+  retries: process.env.CI ? 2 : 1,
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
@@ -46,7 +52,9 @@ export default defineConfig({
 
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      /* WebKit has shown occasionally slower SPA route-transition timing against the live
+         saucedemo.com site than Chromium/Firefox; give navigations more headroom here. */
+      use: { ...devices['Desktop Safari'], navigationTimeout: 45_000, actionTimeout: 15_000 },
     },
 
     /* Test against mobile viewports. */

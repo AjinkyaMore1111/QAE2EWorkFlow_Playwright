@@ -18,7 +18,15 @@ test.describe('AC4 - Order Completion', () => {
     await page.locator('[data-test="lastName"]').fill('Doe');
     await page.locator('[data-test="postalCode"]').fill('12345');
     await page.locator('[data-test="continue"]').click();
+
+    // Wait for the SPA router to actually complete the step-two transition before interacting
+    // further. Under parallel load (e.g. WebKit with concurrent workers), the navigation can take
+    // longer than the default action/expect timeouts, so rely on page.waitForURL's longer
+    // navigation timeout instead of clicking immediately after the Continue click.
+    await page.waitForURL(/checkout-step-two\.html/);
+
     await page.locator('[data-test="finish"]').click();
+    await page.waitForURL(/\/checkout-complete\.html$/);
     await expect(page).toHaveURL(/\/checkout-complete\.html$/);
 
     // Assert a 'Generate PDF order' button/control is present and visible

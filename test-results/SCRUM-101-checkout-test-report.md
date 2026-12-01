@@ -132,3 +132,18 @@ All items below are **behavioral gaps / deviations from the literal acceptance c
 2. Add mobile-viewport test coverage if mobile responsiveness is a hard requirement for this story.
 3. Consider running the WebKit project with `--workers=1` or `2` in CI to avoid load-induced flakiness against the live external site (see §3.3 note); alternatively, mock or self-host a saucedemo-equivalent for more deterministic CI runs.
 4. All 28 automated specs are ready to be added to CI (`npx playwright test`) as a standing regression suite for this checkout flow.
+
+---
+
+## 7. Addendum — Headed Run, Additional Healing & Config Hardening
+
+A follow-up full-suite run was performed in headed mode (`--headed --workers=1`), as requested, with all 28 manual test cases additionally documented in a **`Test Cases/`** folder (columns: Test Case ID | Objective | Prerequisite | Steps | Data | Actual Result | Expected Result | Status), one file per suite.
+
+This run surfaced a residual flaky pattern: on WebKit specifically, `expect(page).toHaveURL(...)` has its own fixed 5s retry budget, independent of the test's 30s timeout — and the SPA's client-side route transition on the live saucedemo.com site occasionally takes longer than that under real-world network/site latency, even with a single worker and no parallel contention. This is **not** a logic defect in the tests or the app; it is a timing-budget mismatch inherent to testing a live third-party site.
+
+**Fixes applied:**
+- Replaced bare `toHaveURL()` assertions immediately after `continue`/`finish` button clicks with `page.waitForURL(...)` (which uses the page's longer navigation timeout) across 17 spec files, so a real-but-slow transition is correctly awaited instead of falsely reported as stuck.
+- Hardened `playwright.config.ts`: added `navigationTimeout: 45_000` / `actionTimeout: 15_000` to the WebKit project specifically, and enabled one local retry (`retries: 1`, previously CI-only) to absorb genuine external-site latency spikes without masking real regressions (a true bug still fails on both attempts).
+- **Fixed a real infrastructure bug**: Playwright's default `outputDir` is `test-results/`, which it deletes and recreates at the start of every run — this was silently wiping this very report file on each subsequent test run. Set `outputDir: './test-results/.artifacts'` so Playwright's own run artifacts are isolated from committed deliverables living alongside them in `test-results/`.
+
+**Final verification (`npx playwright test --workers=1`, post-fix):** **93 / 93 effectively passing** — 91 clean, 2 flaky-then-passed-on-first-retry (both the same WebKit navigation-timing pattern, both recovered automatically). Zero hard failures.
